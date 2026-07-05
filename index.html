@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Dual Beep Timer</title>
+
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        font-family: Arial, Helvetica, sans-serif;
+        background: #f2f2f2;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+      }
+
+      .container {
+        width: 400px;
+        background: #fff;
+        padding: 25px;
+        border-radius: 12px;
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
+      }
+
+      h2 {
+        text-align: center;
+        margin-top: 0;
+      }
+
+      .row {
+        margin: 18px 0;
+      }
+
+      label {
+        display: block;
+        font-weight: bold;
+        margin-bottom: 6px;
+      }
+
+      input[type="number"] {
+        width: 100%;
+        padding: 10px;
+        font-size: 16px;
+      }
+
+      input[type="range"] {
+        width: 100%;
+      }
+
+      #volumeText {
+        text-align: center;
+        font-weight: bold;
+        margin-top: 5px;
+      }
+
+      .buttons {
+        display: flex;
+        gap: 10px;
+        margin-top: 20px;
+      }
+
+      button {
+        flex: 1;
+        padding: 12px;
+        font-size: 16px;
+        cursor: pointer;
+      }
+
+      .status {
+        margin-top: 20px;
+        text-align: center;
+        font-weight: bold;
+        color: green;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="container">
+      <h2>Dual Beep Timer</h2>
+
+      <div class="row">
+        <label>Single Beep Interval (seconds)</label>
+        <input id="singleInterval" type="number" min="1" value="30" />
+      </div>
+
+      <div class="row">
+        <label>Double Beep Interval (seconds)</label>
+        <input id="doubleInterval" type="number" min="1" value="90" />
+      </div>
+
+      <div class="row">
+        <label>Volume</label>
+        <input id="volume" type="range" min="0" max="100" value="15" />
+        <div id="volumeText">15%</div>
+      </div>
+
+      <div class="buttons">
+        <button onclick="startTimers()">Start</button>
+        <button onclick="stopTimers()">Stop</button>
+      </div>
+
+      <div class="status" id="status">Stopped</div>
+    </div>
+
+    <script>
+      let audioCtx;
+      let singleTimer = null;
+      let doubleTimer = null;
+
+      const volumeSlider = document.getElementById("volume");
+      const volumeText = document.getElementById("volumeText");
+
+      volumeSlider.addEventListener("input", () => {
+        volumeText.textContent = volumeSlider.value + "%";
+      });
+
+      function beep(duration = 250, frequency = 880) {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        }
+
+        if (audioCtx.state === "suspended") {
+          audioCtx.resume();
+        }
+
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+
+        // Softer tone
+        osc.type = "sine";
+        osc.frequency.value = frequency;
+
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        const volume = Number(volumeSlider.value) / 100;
+
+        const now = audioCtx.currentTime;
+        const attack = 0.02;
+        const release = 0.06;
+
+        gain.gain.setValueAtTime(0, now);
+        gain.gain.linearRampToValueAtTime(volume, now + attack);
+        gain.gain.setValueAtTime(volume, now + duration / 1000 - release);
+        gain.gain.linearRampToValueAtTime(0, now + duration / 1000);
+
+        osc.start(now);
+        osc.stop(now + duration / 1000);
+      }
+
+      function singleBeep() {
+        beep(250, 900);
+      }
+
+      function doubleBeep() {
+        beep(180, 900);
+
+        setTimeout(() => {
+          beep(180, 900);
+        }, 250);
+      }
+
+      function stopTimers() {
+        clearInterval(singleTimer);
+        clearInterval(doubleTimer);
+
+        singleTimer = null;
+        doubleTimer = null;
+
+        document.getElementById("status").textContent = "Stopped";
+      }
+
+      function startTimers() {
+        stopTimers();
+
+        const single =
+          Number(document.getElementById("singleInterval").value) * 1000;
+
+        const dbl =
+          Number(document.getElementById("doubleInterval").value) * 1000;
+
+        if (single > 0) {
+          singleTimer = setInterval(singleBeep, single);
+        }
+
+        if (dbl > 0) {
+          doubleTimer = setInterval(doubleBeep, dbl);
+        }
+
+        document.getElementById("status").textContent = "Running";
+      }
+    </script>
+  </body>
+</html>
